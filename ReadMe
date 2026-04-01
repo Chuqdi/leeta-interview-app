@@ -1,0 +1,232 @@
+# Orders App — React Native Expo
+
+A mobile application for managing gas delivery orders. Built with React Native, Expo, Redux Toolkit, and TypeScript.
+
+> ⚠️ **This app requires the Node.js Express API to be running locally before you launch the app. Without it, no orders will load and all actions will fail.**
+
+---
+
+## Prerequisites
+
+- Node.js v18+
+- npm
+- Expo CLI — `npm install -g expo-cli`
+- iOS Simulator / Android Emulator or the Expo Go app on your physical device
+
+---
+
+## Getting Started
+
+### 1. Start the API first
+
+The app depends on a local Express API. **You must start it before running the app.**
+
+```bash
+cd orders-api
+npm install
+npm run dev
+```
+
+API runs at `http://localhost:3000`. See the [API README](../orders-api/README.md) for full endpoint documentation.
+
+> **Physical device note:** `localhost` won't work on a physical device. Update `BASE_URL` in `src/config/axiosInstance.ts` to your machine's local IP:
+>
+> ```ts
+> const BASE_URL = "http://192.168.x.x:3000/"; // your local IP
+> ```
+>
+> For Android emulator use `http://10.0.2.2:3000/`. iOS simulator works with `localhost`.
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Start the app
+
+```bash
+npx expo start
+```
+
+Then press:
+
+- `i` for iOS simulator
+- `a` for Android emulator
+- Scan the QR code with Expo Go on your physical device
+
+---
+
+## Features
+
+- View all orders in a scrollable list
+- Filter orders by status — All, Accepted, Completed
+- Accept a pending order
+- Mark an accepted order as delivered
+- Pull to refresh the orders list
+- Toast notifications for all actions and errors
+- Network status bar indicator
+- Persistent state via Redux + AsyncStorage — data survives app restarts
+
+---
+
+## Environment / API Configuration
+
+Update `src/config/axiosInstance.ts` to point to your API:
+
+```ts
+const BASE_URL = "http://localhost:3000/"; // change this for physical devices
+```
+
+---
+
+## Running Tests
+
+### Install test dependencies
+
+```bash
+npm install --save-dev jest jest-expo @testing-library/react-native @testing-library/jest-native babel-jest @types/jest --legacy-peer-deps
+```
+
+### Configure Jest
+
+Add to `package.json`:
+
+```json
+"scripts": {
+  "test": "jest"
+},
+"jest": {
+  "preset": "jest-expo",
+  "setupFilesAfterFramework": ["@testing-library/jest-native/extend-expect"],
+  "transformIgnorePatterns": [
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@reduxjs/toolkit|redux|immer)"
+  ],
+  "transform": {
+    "^.+\\.[jt]sx?$": "babel-jest"
+  },
+  "moduleNameMapper": {
+    "^@/(.*)$": "<rootDir>/$1"
+  }
+}
+```
+
+### Run all tests
+
+```bash
+npx jest
+```
+
+### Run a specific test file
+
+```bash
+npx jest src/test/formats.test.ts
+npx jest src/test/ordersSlice.test.ts
+```
+
+### Run with coverage
+
+```bash
+npx jest --coverage
+```
+
+### Clear cache and rerun
+
+```bash
+npx jest --clearCache && npx jest
+```
+
+---
+
+## Test Suites
+
+### `formats.test.ts`
+
+Tests the two utility functions in `src/config` — `formatPrice` and `timeAgo`.
+
+**`formatPrice`** — 6 tests
+
+| Test                | Description                                  |
+| ------------------- | -------------------------------------------- |
+| Whole number NGN    | `formatPrice(1200)` → `"₦1,200.00"`          |
+| Decimal NGN         | `formatPrice(99.9)` → `"₦99.90"`             |
+| USD currency        | `formatPrice(5000, "USD")` → `"US$5,000.00"` |
+| GBP currency        | `formatPrice(5000, "GBP")` → `"£5,000.00"`   |
+| Zero value          | `formatPrice(0)` → `"₦0.00"`                 |
+| Thousand separators | `formatPrice(1000000)` → `"₦1,000,000.00"`   |
+
+**`timeAgo`** — 8 tests
+
+Time is frozen at `2026-03-31T10:00:00Z` using `jest.useFakeTimers()` so results are deterministic regardless of when the tests run.
+
+| Test            | Input          | Expected         |
+| --------------- | -------------- | ---------------- |
+| Very recent     | `09:59:55Z`    | `"just now"`     |
+| Minutes ago     | `09:58:00Z`    | `"2 mins ago"`   |
+| Singular minute | `09:59:00Z`    | `"1 min ago"`    |
+| Hours ago       | `08:00:00Z`    | `"2 hours ago"`  |
+| Days ago        | previous day   | `"1 day ago"`    |
+| Months ago      | 3 months prior | `"2 months ago"` |
+| Years ago       | 2 years prior  | `"2 years ago"`  |
+| Invalid date    | `"not-a-date"` | `"Invalid date"` |
+
+---
+
+### `ordersSlice.test.ts`
+
+Tests every reducer action in the Redux `ordersSlice` in isolation — no store or React needed, just the reducer function called directly with mock state.
+
+**Initial state** — 1 test
+
+| Test                  | Description                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| Returns initial state | Confirms the reducer returns `{ orders: [], filteredOrders: [], activeFilter: null }` for unknown actions |
+
+**`setOrders`** — 1 test
+
+| Test                 | Description                                                                     |
+| -------------------- | ------------------------------------------------------------------------------- |
+| Sets orders in state | Dispatching `setOrders([order1, order2])` populates `state.orders` with 2 items |
+
+**`setFilteredOrders`** — 1 test
+
+| Test                 | Description                                                               |
+| -------------------- | ------------------------------------------------------------------------- |
+| Sets filtered orders | Dispatching `setFilteredOrders([order])` populates `state.filteredOrders` |
+
+**`setActiveFilter`** — 2 tests
+
+| Test                 | Description                                                           |
+| -------------------- | --------------------------------------------------------------------- |
+| Sets active filter   | `setActiveFilter("pending")` sets `state.activeFilter` to `"pending"` |
+| Clears active filter | `setActiveFilter(null)` resets `state.activeFilter` to `null`         |
+
+**`updateOrder`** — 3 tests
+
+| Test                              | Description                                                |
+| --------------------------------- | ---------------------------------------------------------- |
+| Updates in `orders` array         | Finds order by id and updates it in `state.orders`         |
+| Updates in `filteredOrders` array | Finds order by id and updates it in `state.filteredOrders` |
+| No mutation if id not found       | Does not change state if the order id doesn't exist        |
+
+**`clearOrders`** — 1 test
+
+| Test             | Description                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| Resets all state | `clearOrders()` resets `orders`, `filteredOrders`, and `activeFilter` to initial values |
+
+---
+
+## Tech Stack
+
+| Library                          | Purpose                  |
+| -------------------------------- | ------------------------ |
+| React Native + Expo              | Mobile framework         |
+| Expo Router                      | File-based navigation    |
+| Redux Toolkit                    | State management         |
+| Redux Persist + AsyncStorage     | Persistent local storage |
+| Axios                            | HTTP client              |
+| react-native-toast-notifications | Toast messages           |
+| @gorhom/bottom-sheet             | Bottom sheet modals      |
+| Jest + jest-expo                 | Testing framework        |
+| TypeScript                       | Type safety              |
